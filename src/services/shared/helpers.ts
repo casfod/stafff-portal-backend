@@ -159,7 +159,7 @@ export function parsePaginationParams(
   defaultLimit: number = 20
 ): { page: number; limit: number; skip: number } {
   const parsedPage = Math.max(1, Number(page) || 1);
-  const parsedLimit = Math.min(100, Math.max(1, Number(limit) || defaultLimit));
+  const parsedLimit = Math.min(200, Math.max(1, Number(limit) || defaultLimit));
   return {
     page: parsedPage,
     limit: parsedLimit,
