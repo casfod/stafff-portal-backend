@@ -1,6 +1,6 @@
 import mongoose, { Schema, Document } from 'mongoose';
 import { toJsonTransform } from './shared/toJson';
-import { generateDocNumber, generateDraftCode } from '../utils/generateDocNumber';
+import { generateDraftCode } from '../utils/generateDocNumber';
 import { commentSchema } from './shared/comment.schema';
 
 export interface IPOItemGroup {
@@ -83,11 +83,27 @@ const purchaseOrderSchema = new Schema<IPurchaseOrder>(
 );
 
 // ─── Doc number generation ────────────────────────────────────────────────────
-
 purchaseOrderSchema.pre('save', async function (next) {
   if (this.isModified('status') && this.status === 'pending' && !this.poCode) {
       try {
-        this.poCode = await generateDocNumber({ modelName: 'PurchaseOrder', prefix: 'PO-CASFOD' });
+        // this.poCode = await generateDocNumber({ modelName: 'PurchaseOrder', prefix: 'PO-CASFOD' });
+        
+        let currentCount = 0;
+
+        const lastDocument = await mongoose.model('PurchaseOrder').findOne({
+          status: { $ne: 'draft' },
+          poCode: { $not: /PO-DRAFT/ },
+        })
+        .sort({ createdAt: -1 });
+
+        if (lastDocument) {
+          const serialMatch = lastDocument.poCode.match(/(\d+)$/);
+          currentCount = serialMatch ? parseInt(serialMatch[1], 10) : 0;
+        }
+
+        const serial = (currentCount + 1).toString().padStart(3, '0');
+        this.poCode = `PO-CASFOD${serial}`;
+        next();
       } catch (err) {
         return next(err as Error);
       }
