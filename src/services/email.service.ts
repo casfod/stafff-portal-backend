@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { env } from "../config/env";
+import { CurrentUser } from "./shared/types";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface SendMailOptions {
@@ -126,6 +127,7 @@ function alertBox(message: string, color: string): string {
 // ─── Email service ────────────────────────────────────────────────────────────
 class EmailService {
   private transporter: nodemailer.Transporter;
+  private procurementTransporter: nodemailer.Transporter;
 
   constructor() {
     this.transporter = nodemailer.createTransport({
@@ -133,6 +135,15 @@ class EmailService {
       auth: {
         user: env.MAIL_APP_USER,
         pass: env.MAIL_APP_PASSWORD,
+      },
+      debug: env.NODE_ENV === "development",
+    });
+
+    this.procurementTransporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: env.PROCUREMENT_MAIL,
+        pass: env.PROCUREMENT_MAIL_PASSWORD,
       },
       debug: env.NODE_ENV === "development",
     });
@@ -158,6 +169,25 @@ class EmailService {
     try {
       await this.transporter.sendMail({
         from: `"${env.MAIL_FROM_NAME ?? "CASFOD"}" <${env.MAIL_APP_USER}>`,
+        to: opts.to,
+        cc: opts.cc,
+        bcc: opts.bcc,
+        subject: opts.subject,
+        html: opts.html,
+        text: opts.text,
+      });
+      console.log(`📧 Email sent → ${opts.to} | ${opts.subject}`);
+    } catch (err) {
+      console.error("❌ Email failed:", err);
+      throw new Error("Failed to send email");
+    }
+  }
+
+  // ── Procurement send ─────────────────────────────────────────────────────────────
+  private async sendProcurementMail(opts: SendMailOptions): Promise<void> {
+    try {
+      await this.procurementTransporter.sendMail({
+        from: `"${env.MAIL_FROM_NAME ?? "CASFOD"}" <${env.PROCUREMENT_MAIL}>`,
         to: opts.to,
         cc: opts.cc,
         bcc: opts.bcc,
@@ -420,6 +450,7 @@ class EmailService {
 
 // ─── 6. RFQ notification to vendors (BCC) - Enhanced with multiple files ──
 async sendRFQNotification(opts: {
+  currentUser:  CurrentUser;
   bccEmails: string[];
   rfqCode: string;
   rfqTitle: string;
@@ -489,8 +520,8 @@ async sendRFQNotification(opts: {
   `
   );
 
-  await this.send({
-    to: env.PROCUREMENT_MAIL ?? env.MAIL_APP_USER,
+  await this.sendProcurementMail({
+    to: opts.currentUser.email ?? env.MAIL_APP_USER,
     bcc: opts.bccEmails,
     subject: `📄 Request for Quotation: ${opts.rfqCode} - ${opts.rfqTitle}`,
     html,
@@ -592,7 +623,7 @@ async sendPurchaseOrderNotification(opts: {
   `
   );
 
-  await this.send({
+  await this.sendProcurementMail({
     to: opts.vendorEmail,
     subject: `${headline}: ${opts.poCode} - ${opts.rfqTitle}`,
     html,
