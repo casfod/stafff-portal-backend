@@ -254,6 +254,7 @@ export const copyRFQToVendors = async (opts: {
   if (bccEmails.length) {
     await emailService
       .sendRFQNotification({
+        currentUser,
         bccEmails,
         rfqCode: rfq.rfqCode,
         rfqTitle: rfq.rfqTitle,
